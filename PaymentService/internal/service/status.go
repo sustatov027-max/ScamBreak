@@ -74,7 +74,7 @@ func (s *StatusService) ApplyAnalysisResult(ctx context.Context, e domain.FraudA
 			ChangedAt:  time.Now().UTC(),
 		}
 
-		if err := s.publisher.Publish(ctx, "payment.status-changed", e.PaymentUID.String(), event); err != nil {
+		if err := s.publisher.Publish(ctx, domain.TopicPaymentStatusChanged, e.PaymentUID.String(), event); err != nil {
 			return fmt.Errorf("ошибка публикации payment.status-changed: %w", err)
 		}
 	}

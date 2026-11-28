@@ -100,6 +100,11 @@ type FraudAnalysisCompletedEvent struct {
 }
 
 // PaymentStatusChangedEvent исходящее событие в топик payment.status-changed
+
+const (
+	TopicPaymentStatusChanged = "payment.status-changed"
+)
+
 type PaymentStatusChangedEvent struct {
 	EventID    uuid.UUID     `json:"event_id"`
 	PaymentUID uuid.UUID     `json:"payment_uid"`
