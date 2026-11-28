@@ -1,0 +1,37 @@
+package domain
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+const (
+	TopicPaymentStatusChanged    = "payment.status-changed"
+	TopicFraudSuspiciousDetected = "fraud.suspicious.detected"
+)
+
+// PaymentStatusChangedEvent событие изменения статуса платежа из PaymentService
+type PaymentStatusChangedEvent struct {
+	EventID    uuid.UUID `json:"event_id"`
+	PaymentUID uuid.UUID `json:"payment_uid"`
+	UserUID    uuid.UUID `json:"user_uid"`
+	OldStatus  string    `json:"old_status"`
+	NewStatus  string    `json:"new_status"`
+	RiskLevel  string    `json:"risk_level"`
+	ChangedAt  time.Time `json:"changed_at"`
+}
+
+// SuspiciousActivityDetectedEvent событие обнаружения подозрительной активности из FraudService
+type SuspiciousActivityDetectedEvent struct {
+	EventID        uuid.UUID `json:"event_id"`
+	PaymentUID     uuid.UUID `json:"payment_uid"`
+	UserUID        uuid.UUID `json:"user_uid"`
+	Amount         float64   `json:"amount"`
+	Currency       string    `json:"currency"`
+	RiskScore      int       `json:"risk_score"`
+	RiskLevel      string    `json:"risk_level"`
+	IncidentType   string    `json:"incident_type"`
+	TriggeredRules []string  `json:"triggered_rules"`
+	DetectedAt     time.Time `json:"detected_at"`
+}
