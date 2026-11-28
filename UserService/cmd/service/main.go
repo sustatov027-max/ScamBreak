@@ -202,7 +202,7 @@ func run() error {
 	// Graceful Shutdown
 	sm := shutdown.New(cfg.Server.ShutdownTimeout)
 
-	// LIFO: регистрируем от базовых инфраструктурных зависимостей к внешним серверам.
+	// Регистрируем от базовых инфраструктурных зависимостей к внешним серверам.
 	// Пул БД закрывается самым последним
 	sm.Register("postgres-pool", func(_ context.Context) error {
 		pool.Close()
@@ -221,7 +221,7 @@ func run() error {
 		return nil
 	})
 
-	// Остановка HTTP-сервера (выполнится первой в LIFO)
+	// Остановка HTTP-сервера
 	sm.RegisterServer(srv)
 
 	// Ожидание SIGINT / SIGTERM от ОС

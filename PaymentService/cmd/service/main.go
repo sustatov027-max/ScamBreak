@@ -78,12 +78,12 @@ func run() error {
 	// Инициализация publisher Kafka
 	publisher := client.NewKafkaPublisher(cfg.Kafka.Brokers)
 
-	// Слой бизнес-логики (Service)
+	// Слой бизнес-логики
 	paymentService := service.NewPaymentService(paymentRepo, userClient, publisher)
 	statusService := service.NewStatusService(paymentRepo, publisher)
 	statisticsService := service.NewStatisticsService(paymentRepo)
 
-	// Слой HTTP-хэндлеров (Handler)
+	// Слой HTTP-хэндлеров
 	paymentHandler := handler.NewPaymentHandler(paymentService)
 	adminHandler := handler.NewAdminHandler(paymentService, statisticsService)
 
@@ -160,7 +160,7 @@ func run() error {
 	// Graceful Shutdown
 	sm := shutdown.New(cfg.Server.ShutdownTimeout)
 
-	// LIFO: регистрируем от базовых инфраструктурных зависимостей к внешним серверам.
+	// Регистрируем от базовых инфраструктурных зависимостей к внешним серверам.
 	// Пул БД закрывается самым последним
 	sm.Register("postgres-pool", func(_ context.Context) error {
 		pool.Close()
@@ -188,7 +188,7 @@ func run() error {
 		return fraudConsumer.Close()
 	})
 
-	// Остановка HTTP-сервера (выполнится первой в LIFO)
+	// Остановка HTTP-сервера
 	sm.RegisterServer(srv)
 
 	// Ожидание SIGINT / SIGTERM от ОС
