@@ -115,6 +115,17 @@ type JWTConfig struct {
 	Expiration     time.Duration `envconfig:"JWT_EXPIRATION" default:"24h"`
 }
 
+// SMTPConfig содержит параметры подключения к почтовому серверу SMTP.
+type SMTPConfig struct {
+	Host     string `envconfig:"SMTP_HOST" default:""`
+	Port     int    `envconfig:"SMTP_PORT" default:"465"`
+	Username string `envconfig:"SMTP_USERNAME" default:""`
+	Password string `envconfig:"SMTP_PASSWORD" default:""`
+	From     string `envconfig:"SMTP_FROM" default:""`
+	UseTLS   bool   `envconfig:"SMTP_USE_TLS" default:"true"`
+	UseSSL   bool   `envconfig:"SMTP_USE_SSL" default:"true"`
+}
+
 // Config объединяет конфигурации для микросервиса.
 type Config struct {
 	App    AppConfig
@@ -125,6 +136,7 @@ type Config struct {
 	Kafka  KafkaConfig
 	GRPC   GRPCConfig
 	JWT    JWTConfig
+	SMTP   SMTPConfig
 }
 
 var loadedConfig *Config

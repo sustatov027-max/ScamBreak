@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,6 +16,7 @@ import (
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/dto"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/repository"
 	"github.com/sustatov027-max/ScamBreak/pkg/pagination"
+	"github.com/sustatov027-max/ScamBreak/pkg/sender"
 )
 
 type EventProcessor interface {
@@ -32,6 +35,11 @@ type NotificationService struct {
 	audits        repository.AuditLogRepository
 	incidents     repository.IncidentRepository
 	notifications repository.NotificationRepository
+	sender        sender.Sender
+	sendQueue     chan *domain.Notification
+	workerCtx     context.Context
+	workerCancel  context.CancelFunc
+	workerWg      sync.WaitGroup
 	log           *slog.Logger
 }
 
@@ -40,15 +48,26 @@ func NewNotificationService(
 	audits repository.AuditLogRepository,
 	incidents repository.IncidentRepository,
 	notifications repository.NotificationRepository,
+	snd sender.Sender,
 	log *slog.Logger,
 ) *NotificationService {
-	return &NotificationService{
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	s := &NotificationService{
 		pool:          pool,
 		audits:        audits,
 		incidents:     incidents,
 		notifications: notifications,
+		sender:        snd,
+		sendQueue:     make(chan *domain.Notification, 1000),
+		workerCtx:     workerCtx,
+		workerCancel:  workerCancel,
 		log:           log,
 	}
+
+	s.workerWg.Add(1)
+	go s.worker()
+
+	return s
 }
 
 // ProcessPaymentStatusChanged обрабатывает событие изменения статуса платежа атомарно в транзакции
@@ -106,6 +125,9 @@ func (s *NotificationService) ProcessPaymentStatusChanged(ctx context.Context, e
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("ошибка фиксации транзакции: %w", err)
 	}
+
+	// Асинхронная отправка уведомления после фиксации в БД
+	s.dispatchAsync(notification)
 
 	s.log.Info("уведомление о смене статуса платежа успешно создано",
 		slog.String("payment_uid", e.PaymentUID.String()),
@@ -196,6 +218,9 @@ func (s *NotificationService) ProcessSuspiciousActivity(ctx context.Context, e d
 		return fmt.Errorf("ошибка фиксации транзакции: %w", err)
 	}
 
+	// Асинхронная отправка уведомления после фиксации в БД
+	s.dispatchAsync(notification)
+
 	s.log.Info("инцидент и уведомление о подозрительной активности успешно зарегистрированы",
 		slog.String("incident_uid", incident.UID.String()),
 		slog.String("payment_uid", e.PaymentUID.String()),
@@ -227,6 +252,10 @@ func (s *NotificationService) Create(
 	if err := s.notifications.Insert(ctx, n); err != nil {
 		return nil, fmt.Errorf("ошибка создания уведомления: %w", err)
 	}
+
+	// Асинхронная отправка уведомления получателю
+	s.dispatchAsync(n)
+
 	return s.toNotificationResponse(n), nil
 }
 
@@ -288,4 +317,94 @@ func (s *NotificationService) toNotificationResponse(n *domain.Notification) *dt
 		SentAt:       n.SentAt,
 		CreatedAt:    n.CreatedAt,
 	}
+}
+
+// worker фоновая обработка очереди исходящих уведомлений
+func (s *NotificationService) worker() {
+	defer s.workerWg.Done()
+	for {
+		select {
+		case <-s.workerCtx.Done():
+			// Обработка оставшихся сообщений при завершении
+			for {
+				select {
+				case n, ok := <-s.sendQueue:
+					if !ok {
+						return
+					}
+					s.processSend(n)
+				default:
+					return
+				}
+			}
+		case n, ok := <-s.sendQueue:
+			if !ok {
+				return
+			}
+			s.processSend(n)
+		}
+	}
+}
+
+// processSend отправляет уведомление через sender и обновляет статус в БД
+func (s *NotificationService) processSend(n *domain.Notification) {
+	if s.sender == nil {
+		return
+	}
+
+	sendCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	sentAt := time.Now().UTC()
+	err := s.sender.Send(sendCtx, sender.Message{
+		To:          n.Recipient,
+		Subject:     n.Subject,
+		Body:        n.Content,
+		ContentType: "text/html",
+	})
+	if err != nil {
+		s.log.Error("ошибка асинхронной отправки уведомления",
+			slog.String("uid", n.UID.String()),
+			slog.String("error", err.Error()),
+		)
+		if updateErr := s.notifications.MarkFailed(context.Background(), n.ID, err.Error()); updateErr != nil {
+			s.log.Error("ошибка фиксации статуса FAILED в БД", slog.String("error", updateErr.Error()))
+		}
+		return
+	}
+
+	if updateErr := s.notifications.MarkSent(context.Background(), n.ID, sentAt); updateErr != nil {
+		s.log.Error("ошибка фиксации статуса SENT в БД", slog.String("error", updateErr.Error()))
+		return
+	}
+
+	s.log.Info("уведомление успешно отправлено (SENT)",
+		slog.String("uid", n.UID.String()),
+		slog.String("status", "SENT"),
+		slog.String("channel", n.Channel),
+		slog.String("recipient", n.Recipient),
+	)
+}
+
+// dispatchAsync помещает уведомление в очередь асинхронной отправки
+func (s *NotificationService) dispatchAsync(n *domain.Notification) {
+	if n == nil {
+		return
+	}
+	select {
+	case s.sendQueue <- n:
+	default:
+		s.log.Warn("очередь отправки переполнена, запуск отправки в отдельной горутине",
+			slog.String("uid", n.UID.String()),
+		)
+		go s.processSend(n)
+	}
+}
+
+// Close корректно останавливает воркер и дожидается отправки оставшихся сообщений
+func (s *NotificationService) Close() error {
+	s.workerCancel()
+	close(s.sendQueue)
+	s.workerWg.Wait()
+	return nil
 }

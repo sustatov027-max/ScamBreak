@@ -18,6 +18,7 @@ import (
 	"github.com/sustatov027-max/ScamBreak/pkg/auth"
 	"github.com/sustatov027-max/ScamBreak/pkg/config"
 	"github.com/sustatov027-max/ScamBreak/pkg/logger"
+	"github.com/sustatov027-max/ScamBreak/pkg/sender"
 	"github.com/sustatov027-max/ScamBreak/pkg/shutdown"
 )
 
@@ -65,8 +66,32 @@ func run() error {
 	incidentRepo := repository.NewIncidentRepository(pool)
 	notificationRepo := repository.NewNotificationRepository(pool)
 
+	// Инициализация отправителя уведомлений (Sender)
+	var notificationSender sender.Sender
+	if cfg.SMTP.Host != "" && cfg.SMTP.Username != "" {
+		goMailSender, err := sender.NewGoMailSender(sender.GoMailConfig{
+			Host:     cfg.SMTP.Host,
+			Port:     cfg.SMTP.Port,
+			Username: cfg.SMTP.Username,
+			Password: cfg.SMTP.Password,
+			From:     cfg.SMTP.From,
+			UseTLS:   cfg.SMTP.UseTLS,
+			UseSSL:   cfg.SMTP.UseSSL,
+		})
+		if err != nil {
+			log.Warn("предупреждение: ошибка инициализации GoMailSender, откат к InternalSender", slog.String("error", err.Error()))
+			notificationSender = sender.NewInternalSender(log)
+		} else {
+			log.Info("GoMailSender (SMTP) успешно инициализирован", slog.String("host", cfg.SMTP.Host), slog.Int("port", cfg.SMTP.Port))
+			notificationSender = goMailSender
+		}
+	} else {
+		log.Info("SMTP не настроен в конфигурации, используется InternalSender (логирование)")
+		notificationSender = sender.NewInternalSender(log)
+	}
+
 	// Инициализация сервисного слоя
-	notificationService := service.NewNotificationService(pool, auditRepo, incidentRepo, notificationRepo, log)
+	notificationService := service.NewNotificationService(pool, auditRepo, incidentRepo, notificationRepo, notificationSender, log)
 
 	// Инициализация Kafka-консьюмеров
 	paymentStatusConsumer := consumer.NewPaymentStatusConsumer(
@@ -168,6 +193,11 @@ func run() error {
 	sm.Register("postgres-pool", func(_ context.Context) error {
 		pool.Close()
 		return nil
+	})
+
+	// Остановка воркера отправки уведомлений
+	sm.Register("notification-service-worker", func(_ context.Context) error {
+		return notificationService.Close()
 	})
 
 	// Остановка Kafka-консьюмеров

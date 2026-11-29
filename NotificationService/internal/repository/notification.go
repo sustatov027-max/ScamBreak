@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,6 +19,8 @@ type NotificationRepository interface {
 	FindByUID(ctx context.Context, uid uuid.UUID) (*domain.Notification, error)
 	ListByUser(ctx context.Context, userUID uuid.UUID, f dto.NotificationFilter) ([]domain.Notification, int, error)
 	MarkRead(ctx context.Context, uid, userUID uuid.UUID) error
+	MarkSent(ctx context.Context, id int64, sentAt time.Time) error
+	MarkFailed(ctx context.Context, id int64, errorMessage string) error
 	WithTx(tx pgx.Tx) *NotificationRepo
 }
 
@@ -183,6 +186,36 @@ func (r *NotificationRepo) MarkRead(ctx context.Context, uid, userUID uuid.UUID)
 	}
 	if cmdTag.RowsAffected() == 0 {
 		return domain.ErrNotificationNotFound
+	}
+	return nil
+}
+
+// MarkSent переводит статус уведомления в SENT и фиксирует время отправки
+func (r *NotificationRepo) MarkSent(ctx context.Context, id int64, sentAt time.Time) error {
+	query := `
+		UPDATE notification
+		SET status = CASE WHEN status = 'READ' THEN 'READ' ELSE 'SENT' END,
+		    sent_at = $1,
+		    error_message = NULL
+		WHERE id = $2;
+	`
+	_, err := r.db.Exec(ctx, query, sentAt, id)
+	if err != nil {
+		return fmt.Errorf("ошибка обновления статуса SENT: %w", err)
+	}
+	return nil
+}
+
+// MarkFailed переводит статус уведомления в FAILED и сохраняет текст ошибки
+func (r *NotificationRepo) MarkFailed(ctx context.Context, id int64, errorMessage string) error {
+	query := `
+		UPDATE notification
+		SET status = 'FAILED', error_message = $1
+		WHERE id = $2;
+	`
+	_, err := r.db.Exec(ctx, query, errorMessage, id)
+	if err != nil {
+		return fmt.Errorf("ошибка обновления статуса FAILED: %w", err)
 	}
 	return nil
 }
