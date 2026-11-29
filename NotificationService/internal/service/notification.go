@@ -6,15 +6,25 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/domain"
+	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/dto"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/repository"
+	"github.com/sustatov027-max/ScamBreak/pkg/pagination"
 )
 
 type EventProcessor interface {
 	ProcessPaymentStatusChanged(ctx context.Context, e domain.PaymentStatusChangedEvent, raw []byte) error
 	ProcessSuspiciousActivity(ctx context.Context, e domain.SuspiciousActivityDetectedEvent, raw []byte) error
+}
+
+type NotificationManager interface {
+	Create(ctx context.Context, req dto.CreateNotificationRequest) (*dto.NotificationResponse, error)
+	ListByUser(ctx context.Context, userUID uuid.UUID, f dto.NotificationFilter) (*pagination.PagedResponse[dto.NotificationResponse], error)
+	MarkRead(ctx context.Context, uid, userUID uuid.UUID) error
 }
 
 type NotificationService struct {
@@ -67,7 +77,7 @@ func (s *NotificationService) ProcessPaymentStatusChanged(ctx context.Context, e
 				slog.String("event_id", e.EventID.String()),
 				slog.String("payment_uid", e.PaymentUID.String()),
 			)
-			// Дубль отклонен, откат транзакции и возврат nil для коммита смещения в Kafka
+
 			return nil
 		}
 		return fmt.Errorf("ошибка фиксации в audit_log: %w", err)
@@ -132,7 +142,7 @@ func (s *NotificationService) ProcessSuspiciousActivity(ctx context.Context, e d
 				slog.String("event_id", e.EventID.String()),
 				slog.String("payment_uid", e.PaymentUID.String()),
 			)
-			// Дубль отклонен, откат и возврат nil
+
 			return nil
 		}
 		return fmt.Errorf("ошибка фиксации в audit_log: %w", err)
@@ -193,4 +203,89 @@ func (s *NotificationService) ProcessSuspiciousActivity(ctx context.Context, e d
 	)
 
 	return nil
+}
+
+// Create создание уведомления
+func (s *NotificationService) Create(
+	ctx context.Context,
+	req dto.CreateNotificationRequest,
+) (*dto.NotificationResponse, error) {
+	channel := strings.ToUpper(strings.TrimSpace(req.Channel))
+	if channel == "" {
+		channel = "EMAIL"
+	}
+	n := &domain.Notification{
+		IncidentID: req.IncidentID,
+		UserUID:    req.UserUID,
+		PaymentUID: req.PaymentUID,
+		Channel:    channel,
+		Recipient:  req.Recipient,
+		Subject:    req.Subject,
+		Content:    req.Content,
+		Status:     "PENDING",
+	}
+	if err := s.notifications.Insert(ctx, n); err != nil {
+		return nil, fmt.Errorf("ошибка создания уведомления: %w", err)
+	}
+	return s.toNotificationResponse(n), nil
+}
+
+// ListByUser возвращает список уведомлений пользователя с пагинацией
+func (s *NotificationService) ListByUser(
+	ctx context.Context,
+	userUID uuid.UUID,
+	f dto.NotificationFilter,
+) (*pagination.PagedResponse[dto.NotificationResponse], error) {
+	items, total, err := s.notifications.ListByUser(ctx, userUID, f)
+	if err != nil {
+		return nil, fmt.Errorf("ошибка получения уведомлений пользователя: %w", err)
+	}
+	respItems := make([]dto.NotificationResponse, len(items))
+	for i, item := range items {
+		respItems[i] = *s.toNotificationResponse(&item)
+	}
+	page := f.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := f.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	}
+	resp := pagination.NewPagedResponse(respItems, total, page, pageSize)
+	return &resp, nil
+}
+
+// MarkRead ставит отметку о прочтении уведомления
+func (s *NotificationService) MarkRead(ctx context.Context, uid, userUID uuid.UUID) error {
+	if err := s.notifications.MarkRead(ctx, uid, userUID); err != nil {
+		if errors.Is(err, domain.ErrNotificationNotFound) {
+			return domain.ErrNotificationNotFound
+		}
+		return fmt.Errorf("ошибка отметки уведомления как прочитанного: %w", err)
+	}
+	s.log.Info("уведомление отмечено как прочитанное",
+		slog.String("notification_uid", uid.String()),
+		slog.String("user_uid", userUID.String()),
+	)
+	return nil
+}
+
+func (s *NotificationService) toNotificationResponse(n *domain.Notification) *dto.NotificationResponse {
+	if n == nil {
+		return nil
+	}
+	return &dto.NotificationResponse{
+		UID:          n.UID,
+		IncidentID:   n.IncidentID,
+		PaymentUID:   n.PaymentUID,
+		Channel:      n.Channel,
+		Recipient:    n.Recipient,
+		Subject:      n.Subject,
+		Content:      n.Content,
+		Status:       n.Status,
+		ErrorMessage: n.ErrorMessage,
+		SentAt:       n.SentAt,
+		CreatedAt:    n.CreatedAt,
+	}
 }
