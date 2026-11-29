@@ -51,8 +51,7 @@ func (r *AuditLogRepo) Insert(ctx context.Context, log *domain.AuditLog) error {
 		log.ErrorMessage,
 	).Scan(&log.ID, &log.ProcessedAt)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == "23505" {
 			return domain.ErrDuplicateEvent
 		}
 		return fmt.Errorf("ошибка вставки в audit_log: %w", err)
