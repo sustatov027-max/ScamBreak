@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -18,4 +19,23 @@ type IncidentFilter struct {
 	IncidentType *string    `form:"incident_type"`  // e.g. SUSPICIOUS_PAYMENT, HIGH_AMOUNT
 	Page         int        `form:"page"`           // по умолчанию 1
 	PageSize     int        `form:"page_size"`      // по умолчанию 20, максимум 100
+}
+
+// IncidentResponse структура ответа информации об инциденте
+type IncidentResponse struct {
+	UID          uuid.UUID       `json:"uid"`
+	PaymentUID   uuid.UUID       `json:"payment_uid"`
+	UserUID      uuid.UUID       `json:"user_uid"`
+	IncidentType string          `json:"incident_type"`
+	RiskScore    int             `json:"risk_score"`
+	RiskLevel    string          `json:"risk_level"`
+	Status       string          `json:"status"`
+	Details      json.RawMessage `json:"details"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
+// UpdateIncidentStatusRequest запрос на смену статуса инцидента
+type UpdateIncidentStatusRequest struct {
+	Status string `json:"status" binding:"required"`
 }

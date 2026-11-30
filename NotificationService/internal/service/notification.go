@@ -30,6 +30,16 @@ type NotificationManager interface {
 	MarkRead(ctx context.Context, uid, userUID uuid.UUID) error
 }
 
+type IncidentManager interface {
+	GetIncident(ctx context.Context, uid uuid.UUID) (*dto.IncidentResponse, error)
+	ListIncidents(ctx context.Context, f dto.IncidentFilter) (*pagination.PagedResponse[dto.IncidentResponse], error)
+	UpdateIncidentStatus(ctx context.Context, uid uuid.UUID, status string) (*dto.IncidentResponse, error)
+}
+
+type AuditLogReader interface {
+	GetEventChain(ctx context.Context, paymentUID uuid.UUID) ([]dto.AuditLogResponse, error)
+}
+
 type NotificationService struct {
 	pool          *pgxpool.Pool
 	audits        repository.AuditLogRepository
@@ -316,6 +326,125 @@ func (s *NotificationService) toNotificationResponse(n *domain.Notification) *dt
 		ErrorMessage: n.ErrorMessage,
 		SentAt:       n.SentAt,
 		CreatedAt:    n.CreatedAt,
+	}
+}
+
+// GetIncident возвращает информацию об инциденте по UID
+func (s *NotificationService) GetIncident(ctx context.Context, uid uuid.UUID) (*dto.IncidentResponse, error) {
+	inc, err := s.incidents.FindByUID(ctx, uid)
+	if err != nil {
+		if errors.Is(err, domain.ErrIncidentNotFound) {
+			return nil, domain.ErrIncidentNotFound
+		}
+		return nil, fmt.Errorf("ошибка получения инцидента: %w", err)
+	}
+
+	return s.toIncidentResponse(inc), nil
+}
+
+// ListIncidents возвращает постраничный список инцидентов с фильтрацией
+func (s *NotificationService) ListIncidents(
+	ctx context.Context,
+	f dto.IncidentFilter,
+) (*pagination.PagedResponse[dto.IncidentResponse], error) {
+	items, total, err := s.incidents.Find(ctx, f)
+	if err != nil {
+		return nil, fmt.Errorf("ошибка получения списка инцидентов: %w", err)
+	}
+
+	respItems := make([]dto.IncidentResponse, len(items))
+	for i, item := range items {
+		respItems[i] = *s.toIncidentResponse(&item)
+	}
+
+	page := f.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := f.PageSize
+	if pageSize < 1 {
+		pageSize = 20
+	} else if pageSize > 100 {
+		pageSize = 100
+	}
+
+	resp := pagination.NewPagedResponse(respItems, total, page, pageSize)
+	return &resp, nil
+}
+
+// UpdateIncidentStatus проверяет права, валидирует и обновляет статус инцидента
+func (s *NotificationService) UpdateIncidentStatus(
+	ctx context.Context,
+	uid uuid.UUID,
+	status string,
+) (*dto.IncidentResponse, error) {
+	statusUpper := strings.ToUpper(strings.TrimSpace(status))
+	if !domain.IsValidIncidentStatus(statusUpper) {
+		return nil, domain.ErrInvalidIncidentStatus
+	}
+
+	if err := s.incidents.UpdateStatus(ctx, uid, statusUpper); err != nil {
+		if errors.Is(err, domain.ErrIncidentNotFound) {
+			return nil, domain.ErrIncidentNotFound
+		}
+		return nil, fmt.Errorf("ошибка обновления статуса инцидента: %w", err)
+	}
+
+	updated, err := s.incidents.FindByUID(ctx, uid)
+	if err != nil {
+		return nil, fmt.Errorf("ошибка получения обновленного инцидента: %w", err)
+	}
+
+	s.log.Info("статус инцидента успешно изменен",
+		slog.String("incident_uid", uid.String()),
+		slog.String("new_status", statusUpper),
+	)
+
+	return s.toIncidentResponse(updated), nil
+}
+
+// GetEventChain возвращает хронологическую цепочку событий аудита по payment_uid
+func (s *NotificationService) GetEventChain(
+	ctx context.Context,
+	paymentUID uuid.UUID,
+) ([]dto.AuditLogResponse, error) {
+	chain, err := s.audits.GetEventChainByPaymentUID(ctx, paymentUID)
+	if err != nil {
+		return nil, fmt.Errorf("ошибка получения цепочки событий: %w", err)
+	}
+
+	resp := make([]dto.AuditLogResponse, len(chain))
+	for i, item := range chain {
+		resp[i] = dto.AuditLogResponse{
+			ID:           item.ID,
+			EventID:      item.EventID,
+			EventType:    item.EventType,
+			AggregateID:  item.AggregateID,
+			Payload:      item.Payload,
+			Status:       item.Status,
+			ErrorMessage: item.ErrorMessage,
+			ProcessedAt:  item.ProcessedAt,
+		}
+	}
+
+	return resp, nil
+}
+
+func (s *NotificationService) toIncidentResponse(inc *domain.Incident) *dto.IncidentResponse {
+	if inc == nil {
+		return nil
+	}
+	return &dto.IncidentResponse{
+		UID:          inc.UID,
+		PaymentUID:   inc.PaymentUID,
+		UserUID:      inc.UserUID,
+		IncidentType: inc.IncidentType,
+		RiskScore:    inc.RiskScore,
+		RiskLevel:    inc.RiskLevel,
+		Status:       inc.Status,
+		Details:      inc.Details,
+		CreatedAt:    inc.CreatedAt,
+		UpdatedAt:    inc.UpdatedAt,
 	}
 }
 

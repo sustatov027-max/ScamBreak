@@ -174,12 +174,16 @@ func run() error {
 		apiGroup := router.Group("/api")
 		apiGroup.Use(auth.JWTMiddleware(pubKey))
 
+		// Регистрация пользовательских маршрутов уведомлений
+		notificationHandler := handler.NewNotificationHandler(notificationService)
+		handler.RegisterNotificationRoutes(apiGroup, notificationHandler)
+
 		// Административная группа (требует роль Admin)
 		adminGroup := apiGroup.Group("/admin")
 		adminGroup.Use(auth.RequireRole(auth.RoleAdmin))
 
-		// Регистрация маршрутов администратора
-		adminHandler := handler.NewAdminHandler()
+		// Регистрация маршрутов администратора (инциденты, аудит)
+		adminHandler := handler.NewAdminHandler(notificationService, notificationService)
 		handler.RegisterAdminRoutes(adminGroup, adminHandler)
 	}
 

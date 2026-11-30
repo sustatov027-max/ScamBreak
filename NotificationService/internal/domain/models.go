@@ -8,10 +8,29 @@ import (
 )
 
 var (
-	ErrDuplicateEvent       = errors.New("дубликат события: event_id уже зафиксирован в audit_log")
-	ErrIncidentNotFound     = errors.New("инцидент не найден")
-	ErrNotificationNotFound = errors.New("уведомление не найдено")
+	ErrDuplicateEvent        = errors.New("дубликат события: event_id уже зафиксирован в audit_log")
+	ErrIncidentNotFound      = errors.New("инцидент не найден")
+	ErrNotificationNotFound  = errors.New("уведомление не найдено")
+	ErrInvalidIncidentStatus = errors.New("недопустимый статус инцидента")
 )
+
+// Константы статусов инцидентов
+const (
+	IncidentStatusOpen     = "OPEN"
+	IncidentStatusInReview = "IN_REVIEW"
+	IncidentStatusResolved = "RESOLVED"
+	IncidentStatusClosed   = "CLOSED"
+)
+
+// IsValidIncidentStatus проверяет корректность статуса инцидента
+func IsValidIncidentStatus(status string) bool {
+	switch status {
+	case IncidentStatusOpen, IncidentStatusInReview, IncidentStatusResolved, IncidentStatusClosed:
+		return true
+	default:
+		return false
+	}
+}
 
 type AuditLog struct {
 	ID           int64      `json:"id"`
