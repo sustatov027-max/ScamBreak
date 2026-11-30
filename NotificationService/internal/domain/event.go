@@ -7,9 +7,17 @@ import (
 )
 
 const (
+	TopicPaymentCreated          = "payment.created"
+	TopicFraudAnalysisCompleted  = "fraud.analysis.completed"
 	TopicPaymentStatusChanged    = "payment.status-changed"
 	TopicFraudSuspiciousDetected = "fraud.suspicious.detected"
 )
+
+// BaseEvent универсальный заголовок для аудита событий
+type BaseEvent struct {
+	EventID    uuid.UUID `json:"event_id"`
+	PaymentUID uuid.UUID `json:"payment_uid"`
+}
 
 // PaymentStatusChangedEvent событие изменения статуса платежа из PaymentService
 type PaymentStatusChangedEvent struct {

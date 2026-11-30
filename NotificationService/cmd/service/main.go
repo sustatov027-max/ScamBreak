@@ -108,6 +108,13 @@ func run() error {
 		log,
 	)
 
+	auditConsumer := consumer.NewAuditConsumer(
+		cfg.Kafka.Brokers,
+		"notification-audit-group",
+		auditRepo,
+		log,
+	)
+
 	// Запуск консьюмеров в фоновых горутинах
 	consumerCtx, cancelConsumers := context.WithCancel(context.Background())
 	defer cancelConsumers()
@@ -121,6 +128,12 @@ func run() error {
 	go func() {
 		if err := suspiciousConsumer.Run(consumerCtx); err != nil && !errors.Is(err, context.Canceled) {
 			log.Error("ошибка в работе SuspiciousActivityConsumer", logger.Err(err))
+		}
+	}()
+
+	go func() {
+		if err := auditConsumer.Run(consumerCtx); err != nil && !errors.Is(err, context.Canceled) {
+			log.Error("ошибка в работе AuditConsumer", logger.Err(err))
 		}
 	}()
 
@@ -201,6 +214,10 @@ func run() error {
 	})
 
 	// Остановка Kafka-консьюмеров
+	sm.Register("audit-consumer", func(_ context.Context) error {
+		return auditConsumer.Close()
+	})
+
 	sm.Register("suspicious-consumer", func(_ context.Context) error {
 		cancelConsumers()
 		return suspiciousConsumer.Close()
