@@ -113,15 +113,29 @@ func (s *NotificationService) ProcessPaymentStatusChanged(ctx context.Context, e
 	}
 
 	// 2. Создание уведомления о статусе платежа
-	subject := fmt.Sprintf("Статус платежа изменен на %s", e.NewStatus)
-	content := fmt.Sprintf("Платеж %s изменил статус: %s -> %s (уровень риска: %s)",
-		e.PaymentUID, e.OldStatus, e.NewStatus, e.RiskLevel)
+	subject := fmt.Sprintf("ScamBreak: Обновление статуса платежа %s", e.PaymentUID.String()[:8])
+	content := fmt.Sprintf(`<div style="font-family: Arial, sans-serif; line-height: 1.5; color: #333;">
+<h2>ScamBreak: Уведомление о статусе платежа</h2>
+<p>Здравствуйте!</p>
+<p>Статус вашего платежа <b>%s</b> был обновлен:</p>
+<ul>
+  <li><b>Предыдущий статус:</b> %s</li>
+  <li><b>Текущий статус:</b> %s</li>
+  <li><b>Уровень риска:</b> %s</li>
+</ul>
+<p>Служба безопасности ScamBreak</p>
+</div>`, e.PaymentUID, e.OldStatus, e.NewStatus, e.RiskLevel)
+
+	recipient := e.UserUID.String()
+	if e.UserEmail != "" {
+		recipient = e.UserEmail
+	}
 
 	notification := &domain.Notification{
 		UserUID:    e.UserUID,
 		PaymentUID: &e.PaymentUID,
 		Channel:    "EMAIL",
-		Recipient:  e.UserUID.String(),
+		Recipient:  recipient,
 		Subject:    subject,
 		Content:    content,
 		Status:     "PENDING",
@@ -204,16 +218,31 @@ func (s *NotificationService) ProcessSuspiciousActivity(ctx context.Context, e d
 	}
 
 	// 3. Формирование срочного уведомления
-	subject := fmt.Sprintf("Внимание: подозрительная активность по платежу %s", e.PaymentUID)
-	content := fmt.Sprintf("Обнаружен инцидент %s (уровень риска: %s, скоринг: %d). Платеж на сумму %.2f %s передан на проверку.",
-		e.IncidentType, e.RiskLevel, e.RiskScore, e.Amount, e.Currency)
+	subject := fmt.Sprintf("ScamBreak: Внимание, подозрительная активность по платежу %s", e.PaymentUID.String()[:8])
+	content := fmt.Sprintf(`<div style="font-family: Arial, sans-serif; line-height: 1.5; color: #333;">
+<h2 style="color: #c9302c;">ScamBreak: Предупреждение службы безопасности</h2>
+<p>Здравствуйте!</p>
+<p>Система противодействия мошенничеству зафиксировала подозрительную операцию по платежу <b>%s</b>:</p>
+<ul>
+  <li><b>Тип инцидента:</b> %s</li>
+  <li><b>Сумма платежа:</b> %.2f %s</li>
+  <li><b>Уровень риска:</b> %s (скоринг: %d/100)</li>
+</ul>
+<p>Платеж временно передан на дополнительную проверку аналитиками безопасности.</p>
+<p>Служба безопасности ScamBreak</p>
+</div>`, e.PaymentUID, e.IncidentType, e.Amount, e.Currency, e.RiskLevel, e.RiskScore)
+
+	recipient := e.UserUID.String()
+	if e.UserEmail != "" {
+		recipient = e.UserEmail
+	}
 
 	notification := &domain.Notification{
 		IncidentID: &incident.ID,
 		UserUID:    e.UserUID,
 		PaymentUID: &e.PaymentUID,
 		Channel:    "EMAIL",
-		Recipient:  e.UserUID.String(),
+		Recipient:  recipient,
 		Subject:    subject,
 		Content:    content,
 		Status:     "PENDING",
@@ -478,6 +507,15 @@ func (s *NotificationService) worker() {
 // processSend отправляет уведомление через sender и обновляет статус в БД
 func (s *NotificationService) processSend(n *domain.Notification) {
 	if s.sender == nil {
+		return
+	}
+
+	// Если у получателя не указан валидный email-адрес, рассылку не производим
+	if !strings.Contains(n.Recipient, "@") {
+		s.log.Debug("пропуск отправки email: у получателя не указан email-адрес",
+			slog.String("uid", n.UID.String()),
+			slog.String("recipient", n.Recipient),
+		)
 		return
 	}
 

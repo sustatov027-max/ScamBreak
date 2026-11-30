@@ -24,6 +24,7 @@ type PaymentStatusChangedEvent struct {
 	EventID    uuid.UUID `json:"event_id"`
 	PaymentUID uuid.UUID `json:"payment_uid"`
 	UserUID    uuid.UUID `json:"user_uid"`
+	UserEmail  string    `json:"user_email,omitempty"`
 	OldStatus  string    `json:"old_status"`
 	NewStatus  string    `json:"new_status"`
 	RiskLevel  string    `json:"risk_level"`
@@ -35,6 +36,7 @@ type SuspiciousActivityDetectedEvent struct {
 	EventID        uuid.UUID `json:"event_id"`
 	PaymentUID     uuid.UUID `json:"payment_uid"`
 	UserUID        uuid.UUID `json:"user_uid"`
+	UserEmail      string    `json:"user_email,omitempty"`
 	Amount         float64   `json:"amount"`
 	Currency       string    `json:"currency"`
 	RiskScore      int       `json:"risk_score"`
