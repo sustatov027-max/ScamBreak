@@ -26,24 +26,30 @@ USER_DB_PORT ?= 5431
 USER_DB_NAME ?= user_db
 USER_DB_URL ?= postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(USER_DB_PORT)/$(USER_DB_NAME)?sslmode=$(DB_SSLMODE)
 USER_MIGRATIONS_PATH = UserService/internal/migrations
+USER_SEEDS_PATH = UserService/internal/seeds
 
 # PaymentService DB
 PAYMENT_DB_PORT ?= 5433
 PAYMENT_DB_NAME ?= payment_db
 PAYMENT_DB_URL ?= postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(PAYMENT_DB_PORT)/$(PAYMENT_DB_NAME)?sslmode=$(DB_SSLMODE)
 PAYMENT_MIGRATIONS_PATH = PaymentService/internal/migrations
+PAYMENT_SEEDS_PATH = PaymentService/internal/seeds
 
 # FraudService DB
 FRAUD_DB_PORT ?= 5434
 FRAUD_DB_NAME ?= fraud_db
 FRAUD_DB_URL ?= postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(FRAUD_DB_PORT)/$(FRAUD_DB_NAME)?sslmode=$(DB_SSLMODE)
 FRAUD_MIGRATIONS_PATH = FraudService/internal/migrations
+FRAUD_SEEDS_PATH = FraudService/internal/seeds
 
 # NotificationService DB
 NOTIFICATION_DB_PORT ?= 5435
 NOTIFICATION_DB_NAME ?= notification_db
 NOTIFICATION_DB_URL ?= postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(NOTIFICATION_DB_PORT)/$(NOTIFICATION_DB_NAME)?sslmode=$(DB_SSLMODE)
 NOTIFICATION_MIGRATIONS_PATH = NotificationService/internal/migrations
+NOTIFICATION_SEEDS_PATH = NotificationService/internal/seeds
+
+PSQL ?= psql
 
 # Default rollback step count
 N ?= 1
@@ -186,3 +192,55 @@ proto:
 		--go_out=pkg/api/user_profile/v1 --go_opt=paths=source_relative \
 		--go-grpc_out=pkg/api/user_profile/v1 --go-grpc_opt=paths=source_relative \
 		pkg/api/user_profile/v1/user_profile.proto
+
+# ==========================================
+# Database Seeds (Test & Demo Data)
+# Usage: make seed-up | make seed-down | make seed-reset
+# ==========================================
+.PHONY: seed-up seed-down seed-reset \
+	seed-up-user seed-down-user \
+	seed-up-payment seed-down-payment \
+	seed-up-fraud seed-down-fraud \
+	seed-up-notification seed-down-notification
+
+seed-up: seed-up-user seed-up-payment seed-up-fraud seed-up-notification
+	@echo "All demo seeds applied successfully!"
+
+seed-down: seed-down-notification seed-down-fraud seed-down-payment seed-down-user
+	@echo "All demo seeds rolled back successfully!"
+
+seed-reset: seed-down seed-up
+	@echo "All demo seeds reset successfully!"
+
+seed-up-user:
+	@echo "==> Applying UserService demo seeds..."
+	$(PSQL) "$(USER_DB_URL)" -v ON_ERROR_STOP=1 -f $(USER_SEEDS_PATH)/000001_demo_data.up.sql
+
+seed-down-user:
+	@echo "==> Rolling back UserService demo seeds..."
+	$(PSQL) "$(USER_DB_URL)" -v ON_ERROR_STOP=1 -f $(USER_SEEDS_PATH)/000001_demo_data.down.sql
+
+seed-up-payment:
+	@echo "==> Applying PaymentService demo seeds..."
+	$(PSQL) "$(PAYMENT_DB_URL)" -v ON_ERROR_STOP=1 -f $(PAYMENT_SEEDS_PATH)/000001_demo_data.up.sql
+
+seed-down-payment:
+	@echo "==> Rolling back PaymentService demo seeds..."
+	$(PSQL) "$(PAYMENT_DB_URL)" -v ON_ERROR_STOP=1 -f $(PAYMENT_SEEDS_PATH)/000001_demo_data.down.sql
+
+seed-up-fraud:
+	@echo "==> Applying FraudService demo seeds..."
+	$(PSQL) "$(FRAUD_DB_URL)" -v ON_ERROR_STOP=1 -f $(FRAUD_SEEDS_PATH)/000001_demo_data.up.sql
+
+seed-down-fraud:
+	@echo "==> Rolling back FraudService demo seeds..."
+	$(PSQL) "$(FRAUD_DB_URL)" -v ON_ERROR_STOP=1 -f $(FRAUD_SEEDS_PATH)/000001_demo_data.down.sql
+	-docker exec scambreak-redis redis-cli DEL velocity:ed110bf3-35e3-45f4-8a24-a5bc882a0df2:1m velocity:ed110bf3-35e3-45f4-8a24-a5bc882a0df2:1h recent_amounts:ed110bf3-35e3-45f4-8a24-a5bc882a0df2 profile:ed110bf3-35e3-45f4-8a24-a5bc882a0df2
+
+seed-up-notification:
+	@echo "==> Applying NotificationService demo seeds..."
+	$(PSQL) "$(NOTIFICATION_DB_URL)" -v ON_ERROR_STOP=1 -f $(NOTIFICATION_SEEDS_PATH)/000001_demo_data.up.sql
+
+seed-down-notification:
+	@echo "==> Rolling back NotificationService demo seeds..."
+	$(PSQL) "$(NOTIFICATION_DB_URL)" -v ON_ERROR_STOP=1 -f $(NOTIFICATION_SEEDS_PATH)/000001_demo_data.down.sql
