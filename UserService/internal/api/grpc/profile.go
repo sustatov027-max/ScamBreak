@@ -50,6 +50,29 @@ func (s *ProfileGRPCServer) CheckUser(ctx context.Context, req *user_profile_v1.
 	}, nil
 }
 
+// GetUserContact возвращает статус и email пользователя для NotificationService
+func (s *ProfileGRPCServer) GetUserContact(ctx context.Context, req *user_profile_v1.GetUserContactRequest) (*user_profile_v1.UserContactReply, error) {
+	if req == nil || req.UserUid == "" {
+		return &user_profile_v1.UserContactReply{Exists: false, IsActive: false}, nil
+	}
+	userUID, err := uuid.Parse(req.UserUid)
+	if err != nil {
+		return &user_profile_v1.UserContactReply{Exists: false, IsActive: false}, nil
+	}
+	user, err := s.users.FindByUID(ctx, userUID)
+	if err != nil {
+		if errors.Is(err, domain.ErrUserNotFound) {
+			return &user_profile_v1.UserContactReply{Exists: false, IsActive: false}, nil
+		}
+		return nil, status.Errorf(codes.Internal, "ошибка получения контактов пользователя: %v", err)
+	}
+	return &user_profile_v1.UserContactReply{
+		Exists:   true,
+		IsActive: user.IsActive,
+		Email:    user.Email,
+	}, nil
+}
+
 func (s *ProfileGRPCServer) GetRiskProfile(ctx context.Context, req *user_profile_v1.GetRiskProfileRequest) (*user_profile_v1.RiskProfileReply, error) {
 	if req == nil || req.UserUid == "" {
 		return &user_profile_v1.RiskProfileReply{Exists: false}, nil

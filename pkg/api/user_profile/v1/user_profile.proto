@@ -7,12 +7,20 @@ option go_package = "github.com/sustatov027-max/ScamBreak/pkg/api/user_profile/v
 import "google/protobuf/timestamp.proto";
 
 service UserProfile {
-  rpc CheckUser(CheckUserRequest) returns (CheckUserReply);          // вызывает Payment
+  rpc CheckUser(CheckUserRequest) returns (CheckUserReply);             // вызывает Payment
   rpc GetRiskProfile(GetRiskProfileRequest) returns (RiskProfileReply); // вызывает Fraud
+  rpc GetUserContact(GetUserContactRequest) returns (UserContactReply); // вызывает Notification
 }
 
 message CheckUserRequest { string user_uid = 1; }
 message CheckUserReply   { bool exists = 1; bool is_active = 2; }
+
+message GetUserContactRequest { string user_uid = 1; }
+message UserContactReply {
+  bool   exists = 1;
+  bool   is_active = 2;
+  string email = 3;
+}
 
 message GetRiskProfileRequest { string user_uid = 1; }
 message RiskProfileReply {

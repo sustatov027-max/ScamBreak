@@ -11,6 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/client"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/consumer"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/handler"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/repository"
@@ -90,8 +91,14 @@ func run() error {
 		notificationSender = sender.NewInternalSender(log)
 	}
 
+	// Подключение gRPC клиента UserService
+	userClient, err := client.NewUserGRPCClient(cfg.GRPC.UserServiceURL, cfg.GRPC.Timeout)
+	if err != nil {
+		return fmt.Errorf("ошибка инициализации UserGRPCClient: %w", err)
+	}
+
 	// Инициализация сервисного слоя
-	notificationService := service.NewNotificationService(pool, auditRepo, incidentRepo, notificationRepo, notificationSender, log)
+	notificationService := service.NewNotificationService(pool, auditRepo, incidentRepo, notificationRepo, userClient, notificationSender, log)
 
 	// Инициализация Kafka-консьюмеров
 	paymentStatusConsumer := consumer.NewPaymentStatusConsumer(
@@ -212,7 +219,10 @@ func run() error {
 		return nil
 	})
 
-	// Остановка воркера отправки уведомлений
+	// Остановка воркера отправки уведомлений и закрытие gRPC клиента
+	sm.Register("user-grpc-client", func(_ context.Context) error {
+		return userClient.Close()
+	})
 	sm.Register("notification-service-worker", func(_ context.Context) error {
 		return notificationService.Close()
 	})

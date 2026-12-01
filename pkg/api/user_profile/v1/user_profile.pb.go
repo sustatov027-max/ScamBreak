@@ -118,6 +118,110 @@ func (x *CheckUserReply) GetIsActive() bool {
 	return false
 }
 
+type GetUserContactRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserUid       string                 `protobuf:"bytes,1,opt,name=user_uid,json=userUid,proto3" json:"user_uid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUserContactRequest) Reset() {
+	*x = GetUserContactRequest{}
+	mi := &file_user_profile_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUserContactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUserContactRequest) ProtoMessage() {}
+
+func (x *GetUserContactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_user_profile_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUserContactRequest.ProtoReflect.Descriptor instead.
+func (*GetUserContactRequest) Descriptor() ([]byte, []int) {
+	return file_user_profile_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GetUserContactRequest) GetUserUid() string {
+	if x != nil {
+		return x.UserUid
+	}
+	return ""
+}
+
+type UserContactReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Exists        bool                   `protobuf:"varint,1,opt,name=exists,proto3" json:"exists,omitempty"`
+	IsActive      bool                   `protobuf:"varint,2,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	Email         string                 `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UserContactReply) Reset() {
+	*x = UserContactReply{}
+	mi := &file_user_profile_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UserContactReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UserContactReply) ProtoMessage() {}
+
+func (x *UserContactReply) ProtoReflect() protoreflect.Message {
+	mi := &file_user_profile_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UserContactReply.ProtoReflect.Descriptor instead.
+func (*UserContactReply) Descriptor() ([]byte, []int) {
+	return file_user_profile_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UserContactReply) GetExists() bool {
+	if x != nil {
+		return x.Exists
+	}
+	return false
+}
+
+func (x *UserContactReply) GetIsActive() bool {
+	if x != nil {
+		return x.IsActive
+	}
+	return false
+}
+
+func (x *UserContactReply) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
 type GetRiskProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserUid       string                 `protobuf:"bytes,1,opt,name=user_uid,json=userUid,proto3" json:"user_uid,omitempty"`
@@ -127,7 +231,7 @@ type GetRiskProfileRequest struct {
 
 func (x *GetRiskProfileRequest) Reset() {
 	*x = GetRiskProfileRequest{}
-	mi := &file_user_profile_proto_msgTypes[2]
+	mi := &file_user_profile_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -139,7 +243,7 @@ func (x *GetRiskProfileRequest) String() string {
 func (*GetRiskProfileRequest) ProtoMessage() {}
 
 func (x *GetRiskProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_user_profile_proto_msgTypes[2]
+	mi := &file_user_profile_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -152,7 +256,7 @@ func (x *GetRiskProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRiskProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetRiskProfileRequest) Descriptor() ([]byte, []int) {
-	return file_user_profile_proto_rawDescGZIP(), []int{2}
+	return file_user_profile_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetRiskProfileRequest) GetUserUid() string {
@@ -182,7 +286,7 @@ type RiskProfileReply struct {
 
 func (x *RiskProfileReply) Reset() {
 	*x = RiskProfileReply{}
-	mi := &file_user_profile_proto_msgTypes[3]
+	mi := &file_user_profile_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -194,7 +298,7 @@ func (x *RiskProfileReply) String() string {
 func (*RiskProfileReply) ProtoMessage() {}
 
 func (x *RiskProfileReply) ProtoReflect() protoreflect.Message {
-	mi := &file_user_profile_proto_msgTypes[3]
+	mi := &file_user_profile_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -207,7 +311,7 @@ func (x *RiskProfileReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiskProfileReply.ProtoReflect.Descriptor instead.
 func (*RiskProfileReply) Descriptor() ([]byte, []int) {
-	return file_user_profile_proto_rawDescGZIP(), []int{3}
+	return file_user_profile_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RiskProfileReply) GetExists() bool {
@@ -304,6 +408,12 @@ const file_user_profile_proto_rawDesc = "" +
 	"\x0eCheckUserReply\x12\x16\n" +
 	"\x06exists\x18\x01 \x01(\bR\x06exists\x12\x1b\n" +
 	"\tis_active\x18\x02 \x01(\bR\bisActive\"2\n" +
+	"\x15GetUserContactRequest\x12\x19\n" +
+	"\buser_uid\x18\x01 \x01(\tR\auserUid\"]\n" +
+	"\x10UserContactReply\x12\x16\n" +
+	"\x06exists\x18\x01 \x01(\bR\x06exists\x12\x1b\n" +
+	"\tis_active\x18\x02 \x01(\bR\bisActive\x12\x14\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\"2\n" +
 	"\x15GetRiskProfileRequest\x12\x19\n" +
 	"\buser_uid\x18\x01 \x01(\tR\auserUid\"\xd0\x03\n" +
 	"\x10RiskProfileReply\x12\x16\n" +
@@ -321,10 +431,11 @@ const file_user_profile_proto_rawDesc = "" +
 	"\x0flast_payment_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\rlastPaymentAt\x12&\n" +
 	"\x0fusual_hour_from\x18\v \x01(\x05R\rusualHourFrom\x12\"\n" +
-	"\rusual_hour_to\x18\f \x01(\x05R\vusualHourTo2\xbb\x01\n" +
+	"\rusual_hour_to\x18\f \x01(\x05R\vusualHourTo2\x98\x02\n" +
 	"\vUserProfile\x12O\n" +
 	"\tCheckUser\x12!.user_profile.v1.CheckUserRequest\x1a\x1f.user_profile.v1.CheckUserReply\x12[\n" +
-	"\x0eGetRiskProfile\x12&.user_profile.v1.GetRiskProfileRequest\x1a!.user_profile.v1.RiskProfileReplyBNZLgithub.com/sustatov027-max/ScamBreak/pkg/api/user_profile/v1;user_profile_v1b\x06proto3"
+	"\x0eGetRiskProfile\x12&.user_profile.v1.GetRiskProfileRequest\x1a!.user_profile.v1.RiskProfileReply\x12[\n" +
+	"\x0eGetUserContact\x12&.user_profile.v1.GetUserContactRequest\x1a!.user_profile.v1.UserContactReplyBNZLgithub.com/sustatov027-max/ScamBreak/pkg/api/user_profile/v1;user_profile_v1b\x06proto3"
 
 var (
 	file_user_profile_proto_rawDescOnce sync.Once
@@ -338,22 +449,26 @@ func file_user_profile_proto_rawDescGZIP() []byte {
 	return file_user_profile_proto_rawDescData
 }
 
-var file_user_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_user_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_user_profile_proto_goTypes = []any{
 	(*CheckUserRequest)(nil),      // 0: user_profile.v1.CheckUserRequest
 	(*CheckUserReply)(nil),        // 1: user_profile.v1.CheckUserReply
-	(*GetRiskProfileRequest)(nil), // 2: user_profile.v1.GetRiskProfileRequest
-	(*RiskProfileReply)(nil),      // 3: user_profile.v1.RiskProfileReply
-	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(*GetUserContactRequest)(nil), // 2: user_profile.v1.GetUserContactRequest
+	(*UserContactReply)(nil),      // 3: user_profile.v1.UserContactReply
+	(*GetRiskProfileRequest)(nil), // 4: user_profile.v1.GetRiskProfileRequest
+	(*RiskProfileReply)(nil),      // 5: user_profile.v1.RiskProfileReply
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
 }
 var file_user_profile_proto_depIdxs = []int32{
-	4, // 0: user_profile.v1.RiskProfileReply.last_payment_at:type_name -> google.protobuf.Timestamp
+	6, // 0: user_profile.v1.RiskProfileReply.last_payment_at:type_name -> google.protobuf.Timestamp
 	0, // 1: user_profile.v1.UserProfile.CheckUser:input_type -> user_profile.v1.CheckUserRequest
-	2, // 2: user_profile.v1.UserProfile.GetRiskProfile:input_type -> user_profile.v1.GetRiskProfileRequest
-	1, // 3: user_profile.v1.UserProfile.CheckUser:output_type -> user_profile.v1.CheckUserReply
-	3, // 4: user_profile.v1.UserProfile.GetRiskProfile:output_type -> user_profile.v1.RiskProfileReply
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	4, // 2: user_profile.v1.UserProfile.GetRiskProfile:input_type -> user_profile.v1.GetRiskProfileRequest
+	2, // 3: user_profile.v1.UserProfile.GetUserContact:input_type -> user_profile.v1.GetUserContactRequest
+	1, // 4: user_profile.v1.UserProfile.CheckUser:output_type -> user_profile.v1.CheckUserReply
+	5, // 5: user_profile.v1.UserProfile.GetRiskProfile:output_type -> user_profile.v1.RiskProfileReply
+	3, // 6: user_profile.v1.UserProfile.GetUserContact:output_type -> user_profile.v1.UserContactReply
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -370,7 +485,7 @@ func file_user_profile_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_user_profile_proto_rawDesc), len(file_user_profile_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

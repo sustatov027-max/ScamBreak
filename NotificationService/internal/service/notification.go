@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/client"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/domain"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/dto"
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/repository"
@@ -45,6 +46,7 @@ type NotificationService struct {
 	audits        repository.AuditLogRepository
 	incidents     repository.IncidentRepository
 	notifications repository.NotificationRepository
+	users         client.UserClient
 	sender        sender.Sender
 	sendQueue     chan *domain.Notification
 	workerCtx     context.Context
@@ -58,6 +60,7 @@ func NewNotificationService(
 	audits repository.AuditLogRepository,
 	incidents repository.IncidentRepository,
 	notifications repository.NotificationRepository,
+	users client.UserClient,
 	snd sender.Sender,
 	log *slog.Logger,
 ) *NotificationService {
@@ -67,6 +70,7 @@ func NewNotificationService(
 		audits:        audits,
 		incidents:     incidents,
 		notifications: notifications,
+		users:         users,
 		sender:        snd,
 		sendQueue:     make(chan *domain.Notification, 1000),
 		workerCtx:     workerCtx,
@@ -126,10 +130,7 @@ func (s *NotificationService) ProcessPaymentStatusChanged(ctx context.Context, e
 <p>Служба безопасности ScamBreak</p>
 </div>`, e.PaymentUID, e.OldStatus, e.NewStatus, e.RiskLevel)
 
-	recipient := e.UserUID.String()
-	if e.UserEmail != "" {
-		recipient = e.UserEmail
-	}
+	recipient := s.resolveRecipient(ctx, e.UserUID, e.UserEmail)
 
 	notification := &domain.Notification{
 		UserUID:    e.UserUID,
@@ -232,10 +233,7 @@ func (s *NotificationService) ProcessSuspiciousActivity(ctx context.Context, e d
 <p>Служба безопасности ScamBreak</p>
 </div>`, e.PaymentUID, e.IncidentType, e.Amount, e.Currency, e.RiskLevel, e.RiskScore)
 
-	recipient := e.UserUID.String()
-	if e.UserEmail != "" {
-		recipient = e.UserEmail
-	}
+	recipient := s.resolveRecipient(ctx, e.UserUID, e.UserEmail)
 
 	notification := &domain.Notification{
 		IncidentID: &incident.ID,
@@ -551,6 +549,27 @@ func (s *NotificationService) processSend(n *domain.Notification) {
 		slog.String("channel", n.Channel),
 		slog.String("recipient", n.Recipient),
 	)
+}
+
+// resolveRecipient определяет email получателя через gRPC запрос в UserService
+func (s *NotificationService) resolveRecipient(ctx context.Context, userUID uuid.UUID, explicitEmail string) string {
+	if explicitEmail != "" {
+		return explicitEmail
+	}
+	if s.users != nil && userUID != uuid.Nil {
+		email, err := s.users.GetUserEmail(ctx, userUID)
+		if err != nil {
+			if s.log != nil {
+				s.log.Warn("не удалось получить email пользователя по gRPC из UserService",
+					slog.String("user_uid", userUID.String()),
+					slog.String("error", err.Error()),
+				)
+			}
+		} else if email != "" {
+			return email
+		}
+	}
+	return userUID.String()
 }
 
 // dispatchAsync помещает уведомление в очередь асинхронной отправки

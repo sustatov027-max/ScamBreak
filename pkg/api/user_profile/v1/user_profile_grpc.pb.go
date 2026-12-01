@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	UserProfile_CheckUser_FullMethodName      = "/user_profile.v1.UserProfile/CheckUser"
 	UserProfile_GetRiskProfile_FullMethodName = "/user_profile.v1.UserProfile/GetRiskProfile"
+	UserProfile_GetUserContact_FullMethodName = "/user_profile.v1.UserProfile/GetUserContact"
 )
 
 // UserProfileClient is the client API for UserProfile service.
@@ -29,6 +30,7 @@ const (
 type UserProfileClient interface {
 	CheckUser(ctx context.Context, in *CheckUserRequest, opts ...grpc.CallOption) (*CheckUserReply, error)
 	GetRiskProfile(ctx context.Context, in *GetRiskProfileRequest, opts ...grpc.CallOption) (*RiskProfileReply, error)
+	GetUserContact(ctx context.Context, in *GetUserContactRequest, opts ...grpc.CallOption) (*UserContactReply, error)
 }
 
 type userProfileClient struct {
@@ -59,12 +61,23 @@ func (c *userProfileClient) GetRiskProfile(ctx context.Context, in *GetRiskProfi
 	return out, nil
 }
 
+func (c *userProfileClient) GetUserContact(ctx context.Context, in *GetUserContactRequest, opts ...grpc.CallOption) (*UserContactReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UserContactReply)
+	err := c.cc.Invoke(ctx, UserProfile_GetUserContact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserProfileServer is the server API for UserProfile service.
 // All implementations must embed UnimplementedUserProfileServer
 // for forward compatibility.
 type UserProfileServer interface {
 	CheckUser(context.Context, *CheckUserRequest) (*CheckUserReply, error)
 	GetRiskProfile(context.Context, *GetRiskProfileRequest) (*RiskProfileReply, error)
+	GetUserContact(context.Context, *GetUserContactRequest) (*UserContactReply, error)
 	mustEmbedUnimplementedUserProfileServer()
 }
 
@@ -80,6 +93,9 @@ func (UnimplementedUserProfileServer) CheckUser(context.Context, *CheckUserReque
 }
 func (UnimplementedUserProfileServer) GetRiskProfile(context.Context, *GetRiskProfileRequest) (*RiskProfileReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetRiskProfile not implemented")
+}
+func (UnimplementedUserProfileServer) GetUserContact(context.Context, *GetUserContactRequest) (*UserContactReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetUserContact not implemented")
 }
 func (UnimplementedUserProfileServer) mustEmbedUnimplementedUserProfileServer() {}
 func (UnimplementedUserProfileServer) testEmbeddedByValue()                     {}
@@ -138,6 +154,24 @@ func _UserProfile_GetRiskProfile_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserProfile_GetUserContact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetUserContactRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserProfileServer).GetUserContact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserProfile_GetUserContact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserProfileServer).GetUserContact(ctx, req.(*GetUserContactRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserProfile_ServiceDesc is the grpc.ServiceDesc for UserProfile service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -152,6 +186,10 @@ var UserProfile_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetRiskProfile",
 			Handler:    _UserProfile_GetRiskProfile_Handler,
+		},
+		{
+			MethodName: "GetUserContact",
+			Handler:    _UserProfile_GetUserContact_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
