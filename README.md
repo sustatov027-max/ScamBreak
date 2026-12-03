@@ -93,7 +93,7 @@ ScamBreak/
 ├── NotificationService/    # Микросервис инцидентов, уведомлений (SMTP) и аудита
 ├── pkg/                    # Общие пакеты (api/proto, auth, config, logger, ratelimit, sender, shutdown)
 ├── certs/                  # Ключи RSA (jwt_private.pem, jwt_public.pem)
-├── Documentation/          # Пояснительная записка, схемы draw.io, спецификации и гайды
+├── Documentation/          # Техническая документация и диаграммы проектирования (draw.io)
 ├── docker-compose.yml      # Оркестрация БД, Redis, Kafka, UI-инструментов и всех 4 сервисов
 ├── go.work                 # Go multi-module workspace
 ├── Makefile                # Сборка, миграции, сиды, генерация ключей и proto
@@ -173,18 +173,19 @@ docker compose up -d --build
 
 | Сервис | Метод и маршрут | Роль | Описание |
 | :--- | :--- | :--- | :--- |
-| **UserService** | `POST /api/v1/auth/register` | Публичный | Регистрация пользователя |
-| **UserService** | `POST /api/v1/auth/login` | Публичный | Вход и получение JWT (`RS256`) |
-| **UserService** | `GET, PATCH /api/v1/profile` | `User` | Просмотр и редактирование профиля |
-| **UserService** | `GET, POST /api/v1/profile/devices` | `User` | Управление доверенными устройствами |
-| **PaymentService** | `POST /api/v1/payments` | `User` / `External` | Создание платежа (требуется `Idempotency-Key`) |
-| **PaymentService** | `GET /api/v1/payments/:uid` | `User` / `Admin` | Получение платежа и истории статусов |
-| **PaymentService** | `GET /api/v1/admin/statistics` | `Admin` | Агрегированная статистика платежей |
-| **FraudService** | `GET /api/v1/admin/assessments` | `Admin` | Список оценок риска с фильтрацией |
-| **FraudService** | `GET /api/v1/admin/rules` | `Admin` | Конфигурация 8 правил антифрода |
-| **NotificationService** | `GET /api/v1/notifications` | `User` | Уведомления текущего пользователя |
-| **NotificationService** | `GET /api/v1/admin/incidents` | `Admin` | Инциденты безопасности |
-| **NotificationService** | `GET /api/v1/admin/audit/:payment_uid` | `Admin` | Полная цепочка событий из `audit_log` |
+| **UserService** | `POST /api/auth/register` | Публичный | Регистрация пользователя |
+| **UserService** | `POST /api/auth/login` | Публичный | Вход и получение JWT (`RS256`) |
+| **UserService** | `GET, PUT /api/profile/me` | `User`, `Admin` | Просмотр и редактирование профиля |
+| **UserService** | `GET, POST /api/profile/devices` | `User` | Управление доверенными устройствами |
+| **PaymentService** | `POST /api/payments` | `User` | Создание платежа (требуется `Idempotency-Key`) |
+| **PaymentService** | `POST /api/external/payments` | `ExternalSystem` | Создание платежа от внешней платёжной системы |
+| **PaymentService** | `GET /api/payments/:uid` | `User` | Получение данных платежа пользователя |
+| **PaymentService** | `GET /api/admin/payments/stats` | `Admin` | Агрегированная статистика платежей |
+| **FraudService** | `GET /api/admin/assessments` | `Admin` | Список оценок риска с фильтрацией |
+| **FraudService** | `GET /api/admin/rules` | `Admin` | Конфигурация 8 правил антифрода |
+| **NotificationService** | `GET /api/notifications` | `User`, `Admin` | Уведомления текущего пользователя |
+| **NotificationService** | `GET /api/admin/incidents` | `Admin` | Инциденты безопасности |
+| **NotificationService** | `GET /api/admin/audit/:paymentUid` | `Admin` | Полная цепочка событий из `audit_log` |
 
 ---
 
@@ -195,3 +196,9 @@ docker compose up -d --build
 - **RedisInsight:** [http://localhost:5540](http://localhost:5540) — просмотр ключей `velocity:*`, `profile:*` и `processed:*`.
 
 ---
+
+
+## Документация проекта
+
+- [Documentation/Документация_проекта.md](Documentation/Документация_проекта.md) — полная архитектурная и техническая документация, спецификация HTTP API, gRPC, Kafka и моделей баз данных.
+- [Documentation/Проектирование_ScamBreak.drawio](Documentation/Проектирование_ScamBreak.drawio) — диаграммы компонентов, баз данных и сценариев взаимодействия микросервисов (draw.io).

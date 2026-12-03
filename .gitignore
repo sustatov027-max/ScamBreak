@@ -3,8 +3,10 @@ go.work
 go.sum
 go.work.sum
 
-# Документация
-/Documentation
+# Документация (в Git отслеживаются только актуальная документация и схемы)
+/Documentation/*
+!/Documentation/Документация_проекта.md
+!/Documentation/Проектирование_ScamBreak.drawio
 
 # Бинарный файлы
 /bin
