@@ -13,7 +13,8 @@ import (
 	"github.com/sustatov027-max/ScamBreak/NotificationService/internal/repository"
 )
 
-// AuditConsumer читает три топика жизненного цикла платежа и сохраняет аудит-лог
+// AuditConsumer читает топики жизненного цикла платежа, для которых нет отдельного бизнес-консьюмера, и сохраняет аудит-лог
+// (события payment.status-changed и fraud.suspicious.detected фиксируются в audit_log атомарно своими консьюмерами)
 type AuditConsumer struct {
 	reader    *kafka.Reader
 	auditRepo repository.AuditLogRepository
@@ -29,7 +30,6 @@ func NewAuditConsumer(
 	topics := []string{
 		domain.TopicPaymentCreated,
 		domain.TopicFraudAnalysisCompleted,
-		domain.TopicPaymentStatusChanged,
 	}
 
 	reader := kafka.NewReader(kafka.ReaderConfig{
@@ -51,7 +51,6 @@ func (c *AuditConsumer) Run(ctx context.Context) error {
 	c.log.Info("Запуск AuditConsumer для топиков жизненного цикла платежа...", slog.Any("topics", []string{
 		domain.TopicPaymentCreated,
 		domain.TopicFraudAnalysisCompleted,
-		domain.TopicPaymentStatusChanged,
 	}))
 
 	for {
