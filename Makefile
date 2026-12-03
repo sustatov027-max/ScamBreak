@@ -50,6 +50,7 @@ NOTIFICATION_MIGRATIONS_PATH = NotificationService/internal/migrations
 NOTIFICATION_SEEDS_PATH = NotificationService/internal/seeds
 
 PSQL ?= psql
+export PGCLIENTENCODING = UTF8
 
 # Default rollback step count
 N ?= 1
