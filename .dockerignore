@@ -1,0 +1,10 @@
+.git
+.idea
+bin
+certs
+Documentation
+.env
+*.exe
+*.docx
+*.doc
+*.pdf

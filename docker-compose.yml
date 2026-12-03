@@ -167,6 +167,186 @@ services:
       redis:
         condition: service_healthy
 
+# Микросервисы ScamBreak
+  user-service:
+    build:
+      context: .
+      dockerfile: UserService/Dockerfile
+    container_name: scambreak-user-service
+    restart: unless-stopped
+    ports:
+      - "${USER_HTTP_PORT:-8081}:8081"
+      - "${USER_GRPC_PORT:-50051}:50051"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_ADD_SOURCE: ${LOG_ADD_SOURCE:-false}
+      HTTP_PORT: "8081"
+      GRPC_PORT: "50051"
+      DB_HOST: postgres-user
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${USER_DB_NAME:-user_db}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-25}
+      DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-10}
+      DB_CONN_MAX_LIFETIME: ${DB_CONN_MAX_LIFETIME:-5m}
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-scambreak-group}
+      JWT_PUBLIC_KEY_PATH: /app/certs/jwt_public.pem
+      JWT_PRIVATE_KEY_PATH: /app/certs/jwt_private.pem
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-24h}
+      HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-15s}
+      HTTP_WRITE_TIMEOUT: ${HTTP_WRITE_TIMEOUT:-15s}
+      HTTP_IDLE_TIMEOUT: ${HTTP_IDLE_TIMEOUT:-60s}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+    volumes:
+      - ./certs:/app/certs:ro
+    depends_on:
+      postgres-user:
+        condition: service_healthy
+      kafka-init-topics:
+        condition: service_completed_successfully
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: PaymentService/Dockerfile
+    container_name: scambreak-payment-service
+    restart: unless-stopped
+    ports:
+      - "${PAYMENT_HTTP_PORT:-8082}:8082"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_ADD_SOURCE: ${LOG_ADD_SOURCE:-false}
+      HTTP_PORT: "8082"
+      DB_HOST: postgres-payment
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${PAYMENT_DB_NAME:-payment_db}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-25}
+      DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-10}
+      DB_CONN_MAX_LIFETIME: ${DB_CONN_MAX_LIFETIME:-5m}
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-scambreak-group}
+      USER_SERVICE_GRPC_ADDR: user-service:50051
+      USER_SERVICE_TIMEOUT: ${PAYMENT_USER_SERVICE_TIMEOUT:-3s}
+      JWT_PUBLIC_KEY_PATH: /app/certs/jwt_public.pem
+      HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-15s}
+      HTTP_WRITE_TIMEOUT: ${HTTP_WRITE_TIMEOUT:-15s}
+      HTTP_IDLE_TIMEOUT: ${HTTP_IDLE_TIMEOUT:-60s}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+    volumes:
+      - ./certs:/app/certs:ro
+    depends_on:
+      postgres-payment:
+        condition: service_healthy
+      kafka-init-topics:
+        condition: service_completed_successfully
+      user-service:
+        condition: service_started
+
+  fraud-service:
+    build:
+      context: .
+      dockerfile: FraudService/Dockerfile
+    container_name: scambreak-fraud-service
+    restart: unless-stopped
+    ports:
+      - "${FRAUD_HTTP_PORT:-8083}:8083"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_ADD_SOURCE: ${LOG_ADD_SOURCE:-false}
+      HTTP_PORT: "8083"
+      DB_HOST: postgres-fraud
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${FRAUD_DB_NAME:-fraud_db}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-25}
+      DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-10}
+      DB_CONN_MAX_LIFETIME: ${DB_CONN_MAX_LIFETIME:-5m}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      PROFILE_CACHE_TTL: ${FRAUD_PROFILE_CACHE_TTL:-15m}
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-scambreak-group}
+      USER_SERVICE_GRPC_ADDR: user-service:50051
+      USER_SERVICE_TIMEOUT: ${FRAUD_USER_SERVICE_TIMEOUT:-3s}
+      JWT_PUBLIC_KEY_PATH: /app/certs/jwt_public.pem
+      HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-15s}
+      HTTP_WRITE_TIMEOUT: ${HTTP_WRITE_TIMEOUT:-15s}
+      HTTP_IDLE_TIMEOUT: ${HTTP_IDLE_TIMEOUT:-60s}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+    volumes:
+      - ./certs:/app/certs:ro
+    depends_on:
+      postgres-fraud:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka-init-topics:
+        condition: service_completed_successfully
+      user-service:
+        condition: service_started
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: NotificationService/Dockerfile
+    container_name: scambreak-notification-service
+    restart: unless-stopped
+    ports:
+      - "${NOTIFICATION_HTTP_PORT:-8084}:8084"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_ADD_SOURCE: ${LOG_ADD_SOURCE:-false}
+      HTTP_PORT: "8084"
+      DB_HOST: postgres-notification
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${NOTIFICATION_DB_NAME:-notification_db}
+      DB_SSLMODE: ${DB_SSLMODE:-disable}
+      DB_MAX_OPEN_CONNS: ${DB_MAX_OPEN_CONNS:-25}
+      DB_MAX_IDLE_CONNS: ${DB_MAX_IDLE_CONNS:-10}
+      DB_CONN_MAX_LIFETIME: ${DB_CONN_MAX_LIFETIME:-5m}
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID:-scambreak-group}
+      USER_SERVICE_GRPC_ADDR: user-service:50051
+      USER_SERVICE_TIMEOUT: ${NOTIFICATION_USER_SERVICE_TIMEOUT:-3s}
+      JWT_PUBLIC_KEY_PATH: /app/certs/jwt_public.pem
+      SMTP_HOST: ${NOTIFICATION_SMTP_HOST:-}
+      SMTP_PORT: ${NOTIFICATION_SMTP_PORT:-465}
+      SMTP_USERNAME: ${NOTIFICATION_SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${NOTIFICATION_SMTP_PASSWORD:-}
+      SMTP_FROM: ${NOTIFICATION_SMTP_FROM:-}
+      SMTP_USE_SSL: ${NOTIFICATION_SMTP_USE_SSL:-true}
+      HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-15s}
+      HTTP_WRITE_TIMEOUT: ${HTTP_WRITE_TIMEOUT:-15s}
+      HTTP_IDLE_TIMEOUT: ${HTTP_IDLE_TIMEOUT:-60s}
+      SHUTDOWN_TIMEOUT: ${SHUTDOWN_TIMEOUT:-10s}
+    volumes:
+      - ./certs:/app/certs:ro
+    depends_on:
+      postgres-notification:
+        condition: service_healthy
+      kafka-init-topics:
+        condition: service_completed_successfully
+      user-service:
+        condition: service_started
+
 volumes:
   postgres_user_data:
   postgres_payment_data:
