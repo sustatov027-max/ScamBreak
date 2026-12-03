@@ -45,6 +45,27 @@ func NewDetectionService(
 
 // Analyze выполняет полный цикл оценки транзакции
 func (s *DetectionService) Analyze(ctx context.Context, e domain.PaymentCreatedEvent) (*domain.RiskAssessment, error) {
+	// Идемпотентность по payment_uid: не пересчитываем и не публикуем события повторно, если оценка уже сохранена
+	if s.rulesRepo != nil {
+		existing, err := s.rulesRepo.FindByPaymentUID(ctx, e.PaymentUID)
+		if err == nil && existing != nil {
+			if s.log != nil {
+				s.log.Info("оценка риска для платежа уже существует, повторный анализ пропущен",
+					slog.String("payment_uid", e.PaymentUID.String()),
+					slog.String("decision", existing.Decision),
+				)
+			}
+			return &domain.RiskAssessment{
+				RiskScore: existing.RiskScore,
+				RiskLevel: domain.RiskLevel(existing.RiskLevel),
+				Decision:  domain.Decision(existing.Decision),
+			}, nil
+		}
+		if err != nil && !errors.Is(err, domain.ErrAssessmentNotFound) {
+			return nil, fmt.Errorf("ошибка проверки существующей оценки риска: %w", err)
+		}
+	}
+
 	ctxData, err := s.buildContext(ctx, e)
 	if err != nil {
 		return nil, fmt.Errorf("ошибка сборки контекста: %w", err)
@@ -220,7 +241,7 @@ func (s *DetectionService) publishResults(
 
 	// Публикация fraud.analysis.completed
 	completedEvent := domain.FraudAnalysisCompletedEvent{
-		EventID:       uuid.New(),
+		EventID:       deterministicEventID(domain.TopicFraudAnalysisCompleted, e.PaymentUID),
 		PaymentUID:    e.PaymentUID,
 		UserUID:       e.UserUID,
 		Amount:        e.Amount,
@@ -248,7 +269,7 @@ func (s *DetectionService) publishResults(
 			incidentType = ruleCodes[0]
 		}
 		suspiciousEvent := domain.SuspiciousActivityDetectedEvent{
-			EventID:        uuid.New(),
+			EventID:        deterministicEventID(domain.TopicFraudSuspiciousDetected, e.PaymentUID),
 			PaymentUID:     e.PaymentUID,
 			UserUID:        e.UserUID,
 			Amount:         e.Amount,
@@ -264,4 +285,8 @@ func (s *DetectionService) publishResults(
 		}
 	}
 	return nil
+}
+
+func deterministicEventID(topic string, paymentUID uuid.UUID) uuid.UUID {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(topic+":"+paymentUID.String()))
 }
