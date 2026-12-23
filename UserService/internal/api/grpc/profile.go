@@ -7,21 +7,30 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sustatov027-max/ScamBreak/UserService/internal/domain"
-	"github.com/sustatov027-max/ScamBreak/UserService/internal/repository"
 	user_profile_v1 "github.com/sustatov027-max/ScamBreak/pkg/api/user_profile/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+// UserReader интерфейс чтения пользователя для gRPC-сервера.
+type UserReader interface {
+	FindByUID(ctx context.Context, uid uuid.UUID) (*domain.User, error)
+}
+
+// RiskProfileReader интерфейс загрузки риск-профиля для gRPC-сервера.
+type RiskProfileReader interface {
+	LoadRiskProfile(ctx context.Context, userUID uuid.UUID) (*domain.RiskProfile, error)
+}
+
 type ProfileGRPCServer struct {
 	user_profile_v1.UnimplementedUserProfileServer
-	users    *repository.UserRepository
-	profiles *repository.ProfileRepository
+	users    UserReader
+	profiles RiskProfileReader
 }
 
 // NewProfileGRPCServer создает экземпляр grpc сервера
-func NewProfileGRPCServer(users *repository.UserRepository, profiles *repository.ProfileRepository) *ProfileGRPCServer {
+func NewProfileGRPCServer(users UserReader, profiles RiskProfileReader) *ProfileGRPCServer {
 	return &ProfileGRPCServer{
 		users:    users,
 		profiles: profiles,

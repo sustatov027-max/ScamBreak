@@ -10,16 +10,20 @@ import (
 
 	"github.com/segmentio/kafka-go"
 	"github.com/sustatov027-max/ScamBreak/UserService/internal/domain"
-	"github.com/sustatov027-max/ScamBreak/UserService/internal/service"
 )
+
+// ActivityProcessor интерфейс обработки результата антифрод-анализа.
+type ActivityProcessor interface {
+	ApplyAnalysisResult(ctx context.Context, e domain.FraudAnalysisCompletedEvent) error
+}
 
 type AnalysisConsumer struct {
 	reader   *kafka.Reader
-	activity *service.ActivityService
+	activity ActivityProcessor
 	log      *slog.Logger
 }
 
-func NewAnalysisConsumer(brokers []string, groupID, topic string, act *service.ActivityService, log *slog.Logger) *AnalysisConsumer {
+func NewAnalysisConsumer(brokers []string, groupID, topic string, act ActivityProcessor, log *slog.Logger) *AnalysisConsumer {
 	reader := kafka.NewReader(kafka.ReaderConfig{
 		Brokers:        brokers,
 		GroupID:        groupID,

@@ -3,17 +3,27 @@ package service
 import (
 	"context"
 	"fmt"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/sustatov027-max/ScamBreak/UserService/internal/domain"
-	"github.com/sustatov027-max/ScamBreak/UserService/internal/repository"
 )
 
-type ActivityService struct {
-	users    *repository.UserRepository
-	profiles *repository.ProfileRepository
+// ActivityProfileRepository интерфейс работы с профилем, событиями, устройствами и сетями при обновлении активности.
+type ActivityProfileRepository interface {
+	FindByUserID(ctx context.Context, userID int64) (*domain.UserProfile, error)
+	TryRecordEvent(ctx context.Context, eventID uuid.UUID) (bool, error)
+	UpdateActivity(ctx context.Context, profileID int64, amount float64, opTime time.Time) error
+	UpsertDevice(ctx context.Context, d *domain.Device) error
+	UpsertNetwork(ctx context.Context, n *domain.KnownNetwork) error
 }
 
-func NewActivityService(users *repository.UserRepository, profiles *repository.ProfileRepository) *ActivityService {
+type ActivityService struct {
+	users    UserRepository
+	profiles ActivityProfileRepository
+}
+
+func NewActivityService(users UserRepository, profiles ActivityProfileRepository) *ActivityService {
 	return &ActivityService{
 		users:    users,
 		profiles: profiles,
